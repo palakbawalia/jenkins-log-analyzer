@@ -1,136 +1,201 @@
-# AI-Assisted Jenkins Build Log Analyzer
+# AI-Powered Jenkins Log Analyzer
 
-A Python command-line tool that reads a Jenkins build failure log, classifies
-it into one of four categories (compile error, test failure, timeout,
-dependency issue), then routes it to a category-specific prompt for a
-root-cause explanation and a suggested fix.
+An AI-powered Python CLI tool designed to automate the initial analysis of Jenkins CI/CD build failures using Large Language Models (LLMs) and LangChain.
 
-Suggested fixes are recommendations for a human engineer to review. The tool
-never applies anything automatically.
+The application classifies build failures, identifies potential root causes, and recommends corrective actions to help developers troubleshoot CI/CD pipelines.
 
-## How it works
+## Problem Statement
 
-1. Reads the log file from disk (with checks for missing or empty files).
-2. Sends the log to an LLM with a constrained classification prompt at
-   `temperature=0`, asking for exactly one category name. The prompt also
-   allows an `unrelated` answer, so non-log input isn't forced into a category.
-3. Normalizes the response (strips whitespace, lowercases) and validates it
-   against the allowed categories. Anything unexpected becomes `unknown`.
-4. Routes to a category-specific analysis prompt (for example, the timeout
-   prompt focuses on slow dependencies and threshold settings, the test
-   failure prompt on expected vs. actual values).
-5. Prints a formatted report with the category, root cause, and suggested fix.
+Manually analyzing lengthy Jenkins build logs can be time-consuming. This project demonstrates how AI can assist developers in identifying build failures and generating actionable troubleshooting recommendations.
 
-## Tech stack
+## Key Features
 
-- Python 3.13
-- LangChain (`langchain-core` prompt templates, `langchain-ollama` and
-  `langchain-anthropic` chat model wrappers)
-- Ollama with `llama3.2` (local model, used for development and testing)
-- Anthropic Claude API (supported as an alternative provider, see below)
-- Jenkins (run locally to generate console logs)
-- pytest
-- python-dotenv
+- AI-powered build failure classification.
+- Category-specific root cause analysis.
+- Suggested fixes for build failures.
+- Local LLM integration using Ollama and Llama 3.2.
+- Alternative LLM provider integration using Anthropic Claude.
+- Structured prompt engineering using LangChain.
+- LLM response normalization and validation.
+- Error handling for missing files, empty logs and unavailable LLM services.
+- Automated testing using pytest.
+- Secure API key management using environment variables.
 
-## Project structure
+## Supported Failure Categories
 
+| Category | Description |
+|---|---|
+| Compile Error | Compilation and source code errors |
+| Test Failure | Failed unit or integration tests |
+| Dependency Issue | Missing or unresolved dependencies |
+| Timeout | Build or service execution timeouts |
+
+Unrelated inputs and unexpected classification responses are handled separately.
+
+## System Architecture
+
+```text
+Jenkins Build Log
+        |
+        v
+Log Reader and Validation
+        |
+        v
+LLM Failure Classification
+        |
+        v
+Category-Specific Prompt
+        |
+        v
+LLM Root Cause Analysis
+        |
+        v
+Root Cause + Suggested Fix
 ```
-main.py            CLI entry point, prompts, classification and analysis logic
-llm_client.py      Single get_llm_response() function that hides which LLM is used
-tests/             pytest suite (LLM calls are mocked)
-sample_logs/       Example failure logs for testing
-pytest.ini         Points pytest at the project root
-requirements.txt   Pinned dependencies
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Python 3.13 |
+| LLM Framework | LangChain |
+| Local LLM | Ollama, Llama 3.2 |
+| Cloud LLM | Anthropic Claude API |
+| CI/CD Platform | Jenkins |
+| Testing | pytest |
+| Configuration | python-dotenv |
+| Version Control | Git and GitHub |
+
+## Project Structure
+
+```text
+jenkins-log-analyzer/
+├── main.py
+├── llm_client.py
+├── requirements.txt
+├── pytest.ini
+├── .gitignore
+├── README.md
+├── sample_logs/
+└── tests/
+    └── test_main.py
 ```
 
-## Setup
+## Installation and Setup
 
-1. Clone the repo and create a virtual environment:
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/palakbawalia/jenkins-log-analyzer.git
+cd jenkins-log-analyzer
 ```
-   python -m venv venv
-   venv\Scripts\Activate.ps1
+
+### 2. Create a virtual environment
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 ```
-2. Install dependencies:
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
 ```
-   pip install -r requirements.txt
+
+### 4. Configure the local LLM
+
+Install Ollama from https://ollama.com and download the model:
+
+```bash
+ollama pull llama3.2
 ```
-3. Install [Ollama](https://ollama.com) and pull the default model:
-```
-   ollama pull llama3.2
-```
+
+Ensure Ollama is running before executing the application.
 
 ## Usage
 
-```
-python main.py <path-to-log-file>
+Analyze a Jenkins build log:
+
+```bash
+python main.py sample_logs/jenkins_real_compile_error.log
 ```
 
-Example:
-```
+Analyze a timeout failure:
+
+```bash
 python main.py sample_logs/jenkins_real_timeout.log
 ```
 
-Errors are reported as short messages rather than tracebacks for: a missing
-file, an empty file, and an unreachable Ollama service.
+The application generates a report containing:
 
-## LLM providers
+- Failure category
+- Potential root cause
+- Suggested corrective action
 
-The provider is set by `LLM_PROVIDER` in `llm_client.py`:
+## LLM Provider Configuration
 
-- `"ollama"` (default): runs locally, free, no API key needed.
-- `"claude"`: uses the Anthropic API. Requires a `.env` file in the project
-  root (never commit this file; it is listed in `.gitignore`):
+The application supports two LLM providers, configured through `LLM_PROVIDER` in `llm_client.py`.
+
+### Ollama (Default)
+
+- Runs locally.
+- No API key required.
+- Used for development and analysis testing.
+
+### Anthropic Claude
+
+Set the provider to `claude` and create a `.env` file containing:
+
+```env
+ANTHROPIC_API_KEY=your-api-key
 ```
-  ANTHROPIC_API_KEY=your-key-here
-```
 
-Current status: the Claude integration is implemented and its connectivity
-was verified (requests reach the API and authenticate), but it has not been
-tested end to end because the account used for development has no credits.
-All development and testing of the analysis output was done against the
-local Ollama model.
+Never commit the `.env` file to GitHub.
 
-## Sample logs
+The Claude integration is implemented, and the original project documentation reports successful API connectivity and authentication. Full end-to-end analysis testing with Claude remains pending.
 
-`sample_logs/` contains:
+## Testing
 
-- Handwritten examples for each of the four categories.
-- `jenkins_real_*.log`: console output from local Jenkins Freestyle jobs. The
-  jobs run batch commands that print realistic error messages and exit with a
-  non-zero code, so the logs have genuine Jenkins console formatting (workspace
-  paths, "Started by user", "Finished: FAILURE") around simulated failures.
-- `empty.log` and `not_a_log.log` for edge-case testing.
+Run the automated test suite:
 
-## Tests
-
-```
+```bash
 pytest
 ```
 
-The suite covers log file reading (valid, missing, empty) and classification
-parsing (valid category, messy formatting, `unrelated`, unexpected output).
-The LLM call is mocked, so tests are fast and don't need Ollama running.
-End-to-end behavior was checked manually against the sample logs.
+The test suite covers:
 
-## Design notes
+- Valid log file reading
+- Missing and empty files
+- Classification response validation
+- Unexpected LLM responses
+- Unrelated input handling
 
-- **Swappable LLM backend**: `llm_client.py` exposes one function, so the rest
-  of the code doesn't depend on which provider is used. This allowed
-  development against a free local model.
-- **Temperature 0 for classification**: an early version with the default
-  temperature classified the same log differently across runs. Setting it to 0
-  made results consistent.
-- **Escape hatch in the prompt**: with only four allowed categories, the model
-  forced unrelated text into "test failure". Adding an `unrelated` option fixed
-  this.
-- **Output validation**: LLM output is never trusted as-is; it is normalized and
-  checked against the allowed set before use.
-- **Human in the loop**: suggestions are framed as recommendations, since LLM
-  output can be wrong.
+LLM calls are mocked during automated testing.
+
+## Technical Design Decisions
+
+- **Modular architecture:** Separates LLM communication from application logic.
+- **Provider abstraction:** Allows switching between local and cloud LLMs.
+- **Prompt engineering:** Uses category-specific prompts for targeted analysis.
+- **Deterministic classification:** Uses temperature 0 to reduce classification variability.
+- **Output validation:** Validates model responses before further processing.
+- **Human-in-the-loop:** Suggested fixes require human review and are never applied automatically.
+
+## Sample Logs
+
+The repository includes handwritten examples and anonymized Jenkins console logs generated using simulated build failures.
+
+These logs demonstrate compilation errors, dependency issues, test failures and timeouts without requiring access to production CI/CD systems.
 
 ## Limitations
 
-- Small local models can produce vague or inaccurate analysis text.
-- Only four failure categories are supported.
-- Logs are sent to the model in full, so very large logs may exceed its context
-  window.
+- Currently supports four build failure categories.
+- LLM-generated explanations may be inaccurate.
+- Large log files may exceed the model's context window.
+- Claude end-to-end testing remains pending.
+- Sensitive information should be removed from logs before sending them to external LLM providers.
+
+## Disclaimer
+
+This project is intended for educational and demonstration purposes. AI-generated recommendations should be reviewed by a developer before implementation.
